@@ -1,537 +1,411 @@
-# 🎵 TuneSphere – Music Streaming Backend
+# 🎵 TuneSphere — Music Publishing & Catalog REST API
 
-A **RESTful backend API for a Spotify-inspired music streaming application**, built using **Node.js, Express.js, and MongoDB**.
+A **backend-focused music application** built with **Node.js, Express.js, MongoDB, Mongoose, and ImageKit**. TuneSphere supports user and artist accounts, secure cookie-based authentication, cloud audio uploads, album publishing, and authenticated music discovery.
 
-This backend handles **user authentication, music and album management, image/file uploads, protected routes, and database operations**. It is designed to work with a separate frontend application.
+![Node.js](https://img.shields.io/badge/Node.js-Backend-339933?logo=node.js&logoColor=white)
+![Express.js](https://img.shields.io/badge/Express.js-5-000000?logo=express&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-Database-47A248?logo=mongodb&logoColor=white)
+![Mongoose](https://img.shields.io/badge/Mongoose-ODM-880000)
+![JWT](https://img.shields.io/badge/JWT-Authentication-000000?logo=jsonwebtokens)
+![ImageKit](https://img.shields.io/badge/ImageKit-Audio_Storage-5A4FCF)
 
----
+> **Project scope:** TuneSphere currently contains the REST backend and storage integration. It does **not** include a browser music player, frontend, playlist system, or licensed streaming distribution service.
 
-## 🚀 Features
+## ✨ Features
 
-* 🔐 User Registration & Login
-* 🔑 JWT-based Authentication
-* 🍪 Authentication using HTTP Cookies
-* 🔒 Protected API Routes
-* 🎵 Music Management
-* 💿 Album Management
-* 👤 User Management
-* 🖼️ Image & File Upload
-* ☁️ ImageKit Cloud Storage Integration
-* 🗄️ MongoDB Database Integration
-* 🔐 Password Hashing using bcryptjs
-* 📦 RESTful API Architecture
-* 🌱 Environment Variable Configuration
+- **Register and log in** with username or email and password.
+- **JWT authentication** using an HttpOnly cookie with a seven-day token expiry.
+- **Two account roles:** `user` (browse) and `artist` (browse and publish).
+- **Artist-only music publishing:** Upload an audio track with a title to ImageKit and save its URL in MongoDB.
+- **Audio validation:** Accept supported audio MIME types with a maximum file size of **25 MB**.
+- **Album creation:** Artists can group existing tracks they own into albums; track IDs must be valid and unique.
+- **Browse the catalog:** Fetch all tracks, an individual track, all albums, or an album with its songs.
+- **Search and pagination:** Search tracks by title, filter by artist, and optionally paginate results.
+- **Automated API tests:** Node's built-in test runner covers authentication, publishing permissions, uploads, album ownership, and search behavior.
+- **Error handling:** Consistent responses for invalid IDs, unauthorized requests, upload errors, and failed cloud storage.
 
----
+## 🧰 Tech stack
 
-## 🛠️ Tech Stack
+| Technology | Purpose |
+| --- | --- |
+| Node.js | JavaScript runtime |
+| Express.js 5 | REST API framework |
+| MongoDB + Mongoose | Users, music metadata, and album persistence |
+| JSON Web Token | Signed authentication tokens |
+| bcryptjs | Password hashing and verification |
+| cookie-parser | Reading JWT cookies |
+| Multer | In-memory multipart audio uploads |
+| `@imagekit/nodejs` | Cloud audio file uploads |
+| dotenv | Environment variables |
+| `node --test` | API test runner |
 
-### Backend
-
-* Node.js
-* Express.js
-* MongoDB
-* Mongoose
-* JWT
-* bcryptjs
-* Multer
-* ImageKit
-
-### Packages
-
-```json
-{
-  "bcryptjs": "Password hashing",
-  "cookie-parser": "Cookie handling",
-  "dotenv": "Environment variables",
-  "express": "Backend framework",
-  "jsonwebtoken": "JWT authentication",
-  "mongoose": "MongoDB ODM",
-  "multer": "File uploads"
-}
-```
-
----
-
-## 📁 Project Structure
+## 🏗️ Architecture
 
 ```text
-spotify-backend/
-│
-├── controllers/
-│   ├── auth.controller.js
-│   └── music.controller.js
-│
-├── middleware/
-│   └── auth.middleware.js
-│
-├── models/
-│   ├── album.model.js
-│   ├── music.model.js
-│   └── user.model.js
-│
-├── routes/
-│   ├── auth.routes.js
-│   └── music.routes.js
-│
-├── services/
-│   └── storage.services.js
-│
-├── db.js
-├── app.js
-├── server.js
-│
-├── .env
-├── .gitignore
-├── package.json
-└── README.md
+     Client / Postman / future frontend
+                   |
+                   v
+              Express API
+                   |
+             Cookie + JWT
+                   |
+          Authentication middleware
+                   |
+         +---------+----------+
+         |                    |
+     User browsing        Artist publishing
+         |                    |
+     Catalog queries     Validation + Multer
+         |                    |
+         |                    v
+         |              ImageKit storage
+         |                    |
+         +---------+----------+
+                   |
+             Mongoose models
+                   |
+                MongoDB
+           (Users / Music / Albums)
 ```
 
----
-
-## 🧩 Folder & File Explanation
-
-### `controllers/`
-
-Contains the main business logic for API requests.
-
-#### `auth.controller.js`
-
-Handles authentication-related operations such as:
-
-* User registration
-* User login
-* Password verification
-* JWT generation
-* Authentication cookies
-
-#### `music.controller.js`
-
-Handles music and album-related operations such as:
-
-* Adding music
-* Fetching music
-* Managing albums
-* Handling uploaded music/image files
-
----
-
-### `middleware/`
-
-#### `auth.middleware.js`
-
-Protects private routes by:
-
-1. Reading the authentication token.
-2. Verifying the JWT.
-3. Identifying the authenticated user.
-4. Allowing access to protected controllers.
-
-Example flow:
+### Music publishing flow
 
 ```text
-Client Request
-      ↓
-auth.middleware.js
-      ↓
-JWT Verification
-      ↓
-Authenticated User
-      ↓
-Controller
+Artist logs in
+     |
+Receives JWT in HttpOnly cookie
+     |
+POST /api/music/upload (multipart/form-data)
+     |
+Verify JWT + require artist role
+     |
+Validate title, file size and audio MIME type
+     |
+Upload file buffer to ImageKit
+     |
+Save returned URL, title and artist ID in MongoDB
+     |
+Return HTTP 201 + published track metadata
 ```
 
----
+The API stores the **ImageKit audio URL**, not a binary audio file, in MongoDB. The current implementation uses Multer memory storage; it does not stream incoming request data directly to ImageKit.
 
-### `models/`
-
-Contains MongoDB schemas created using Mongoose.
-
-#### `user.model.js`
-
-Stores user information such as:
-
-* Name
-* Email
-* Password
-* User-related information
-
-Passwords should be stored in hashed form using `bcryptjs`.
-
-#### `music.model.js`
-
-Stores information related to songs/music.
-
-Typical information includes:
-
-* Song title
-* Artist
-* Audio URL
-* Cover image
-* Album information
-
-#### `album.model.js`
-
-Stores album-related information such as:
-
-* Album title
-* Cover image
-* Songs
-* Artist information
-
----
-
-### `routes/`
-
-Defines API endpoints.
-
-#### `auth.routes.js`
-
-Contains authentication endpoints such as:
+## 📁 Repository structure
 
 ```text
-POST /register
-POST /login
-POST /logout
+TuneSphere/
+├── README.md
+└── backend/
+    ├── .env.example
+    ├── .gitignore
+    ├── README.md
+    ├── package.json
+    ├── package-lock.json
+    ├── api.test.js
+    ├── server.js
+    └── src/
+        ├── app.js
+        ├── controllers/
+        │   ├── auth.controller.js
+        │   └── music.controller.js
+        ├── db/
+        │   └── db.js
+        ├── middlewares/
+        │   └── auth.middleware.js
+        ├── models/
+        │   ├── user.model.js
+        │   ├── music.model.js
+        │   └── album.model.js
+        ├── routes/
+        │   ├── auth.routes.js
+        │   └── music.routes.js
+        └── services/
+            └── storage.service.js
 ```
 
-#### `music.routes.js`
+### Responsibilities
 
-Contains music and album-related endpoints.
+- **`server.js`** checks mandatory configuration, connects to MongoDB, and starts the server.
+- **`src/app.js`** registers Express middleware, API routes, and centralized errors.
+- **`auth.controller.js`** registers users, validates credentials, signs JWTs, and handles logout.
+- **`music.controller.js`** creates tracks and albums, validates artist ownership, and queries the catalog.
+- **`auth.middleware.js`** verifies cookie JWTs and enforces artist-specific publishing permissions.
+- **`storage.service.js`** uploads accepted audio buffers to ImageKit.
+- **`db/db.js`** establishes the Mongoose MongoDB connection.
 
-Example operations:
+## 🚀 Getting started
 
-```text
-POST   /music
-GET    /music
-POST   /album
-GET    /album
-```
+### Requirements
 
-> Exact endpoints depend on the implementation of your project.
+- A modern Node.js version and npm.
+- MongoDB running locally or a MongoDB Atlas connection.
+- An ImageKit account with a valid private API key.
 
----
-
-### `services/`
-
-#### `storage.services.js`
-
-Responsible for handling cloud storage operations.
-
-The project uses **ImageKit** for storing and retrieving uploaded images/files.
-
-Typical flow:
-
-```text
-Client
-  ↓
-Multer
-  ↓
-File Buffer
-  ↓
-Storage Service
-  ↓
-ImageKit
-  ↓
-Cloud URL
-```
-
----
-
-## 🔐 Authentication Flow
-
-The backend uses **JWT (JSON Web Token)** for authentication.
-
-```text
-User
- ↓
-Register / Login
- ↓
-Server validates credentials
- ↓
-Password verified using bcryptjs
- ↓
-JWT generated
- ↓
-JWT stored in Cookie
- ↓
-Protected Request
- ↓
-auth.middleware.js
- ↓
-JWT Verification
- ↓
-Access Granted
-```
-
----
-
-## 🗄️ Database
-
-The project uses **MongoDB** as the database and **Mongoose** as the ODM.
-
-The database connection is handled through:
-
-```text
-db.js
-```
-
-Basic architecture:
-
-```text
-Express Server
-      ↓
-   Mongoose
-      ↓
-   MongoDB
-      ↓
- ┌────┼─────┐
- ↓    ↓     ↓
-User Music Album
-```
-
----
-
-## 🖼️ File Upload
-
-**Multer** is used for processing multipart/form-data and handling uploaded files.
-
-The uploaded file is then processed by the storage service and uploaded to **ImageKit**.
-
-```text
-Frontend
-   ↓
-Multipart/Form-Data
-   ↓
-Multer
-   ↓
-storage.services.js
-   ↓
-ImageKit
-   ↓
-File URL
-   ↓
-MongoDB
-```
-
----
-
-## ⚙️ Installation & Setup
-
-### 1. Clone the Repository
+### 1. Clone the project
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/bhupendrar1/TuneSphere.git
+cd TuneSphere/backend
 ```
 
-### 2. Navigate to Backend
-
-```bash
-cd spotify-backend
-```
-
-### 3. Install Dependencies
+### 2. Install dependencies
 
 ```bash
 npm install
 ```
 
-### 4. Create `.env`
+### 3. Configure environment variables
 
-Create a `.env` file in the root directory.
+Create `backend/.env` (or copy `backend/.env.example`):
 
-```env
-PORT=3000
-
-MONGODB_URI=your_mongodb_connection_string
-
-JWT_SECRET=your_jwt_secret
-
-IMAGEKIT_PUBLIC_KEY=your_imagekit_public_key
+```dotenv
+MONGODB_URI=mongodb://127.0.0.1:27017/tunesphere
+JWT_SECRET=replace_with_a_long_random_secret
 IMAGEKIT_PRIVATE_KEY=your_imagekit_private_key
-IMAGEKIT_URL_ENDPOINT=your_imagekit_url_endpoint
+IMAGEKIT_FOLDER=/music
+PORT=3000
 ```
 
-> Never upload your `.env` file or secret keys to GitHub.
+| Variable | Required? | Description |
+| --- | --- | --- |
+| `MONGODB_URI` | Yes | MongoDB connection URI |
+| `JWT_SECRET` | Yes | Secret used for signing/verifying JWTs |
+| `IMAGEKIT_PRIVATE_KEY` | Yes | ImageKit server-side private API key |
+| `IMAGEKIT_FOLDER` | Optional | ImageKit destination folder |
+| `PORT` | Optional | HTTP port; defaults to `3000` |
+| `NODE_ENV` | Optional | When set to `production`, JWT cookies use the `Secure` flag |
 
----
+**Important:** The current ImageKit SDK integration uses `IMAGEKIT_PRIVATE_KEY`. The older README's `IMAGEKIT_PUBLIC_KEY` and `IMAGEKIT_URL_ENDPOINT` configuration is **not required by the current source code**.
 
-## ▶️ Running the Project
+Never commit your `.env`, private API keys, MongoDB credentials, or JWT secret.
 
-### Development
-
-If your `package.json` contains a development script:
+### 4. Run the backend
 
 ```bash
+# Development, using Node.js watch mode
 npm run dev
+
+# Normal start
+npm start
 ```
 
-Otherwise:
-
-```bash
-node server.js
-```
-
-The server will run on:
+The default API base URL is:
 
 ```text
 http://localhost:3000
 ```
 
----
+The app does **not** define a root health-check route. Requests to unknown routes return `404` with `{"message":"Route not found"}`.
 
-## 🔗 API Architecture
+## 📡 API endpoints
 
-The backend follows a basic MVC-style architecture:
+All paths below are relative to `http://localhost:3000`.
 
-```text
-             Client / Frontend
-                    │
-                    ▼
-                 Routes
-                    │
-                    ▼
-              Middleware
-                    │
-                    ▼
-              Controllers
-                    │
-          ┌─────────┴─────────┐
-          ▼                   ▼
-       Services            Models
-          │                   │
-          ▼                   ▼
-       ImageKit            MongoDB
+| Method | Endpoint | Access | Description |
+| --- | --- | --- | --- |
+| POST | `/api/auth/register` | Public | Register as user or artist |
+| POST | `/api/auth/login` | Public | Log in with username/email and password |
+| POST | `/api/auth/logout` | Public | Clear auth cookie |
+| POST | `/api/music/upload` | Artist | Upload a new track |
+| POST | `/api/music/album` | Artist | Create an album using owned tracks |
+| GET | `/api/music` | Signed-in user/artist | List, search, or filter tracks |
+| GET | `/api/music/:musicId` | Signed-in user/artist | Get a track by ID |
+| GET | `/api/music/albums` | Signed-in user/artist | List albums |
+| GET | `/api/music/albums/:albumId` | Signed-in user/artist | Get one album and its tracks |
+
+**Authentication:** Protected routes expect a JWT in the cookie named `token`, not a Bearer-token header.
+
+### Register
+
+```http
+POST /api/auth/register
+Content-Type: application/json
+
+{
+  "username": "artist_demo",
+  "email": "artist@example.com",
+  "password": "choose-a-strong-password",
+  "role": "artist"
+}
 ```
 
----
+The role can be `user` or `artist`; omitting it defaults to `user`. Passwords are hashed with `bcryptjs`. Successful registration sends an HttpOnly authentication cookie and an HTTP `201` response.
 
-## 🔒 Environment Variables
+> **Security caveat:** The current registration endpoint lets callers request the `artist` role directly. A production publishing service should add artist verification or approval.
 
-The project uses `dotenv` to manage sensitive configuration.
+### Log in
 
-Important environment variables include:
+```http
+POST /api/auth/login
+Content-Type: application/json
 
-| Variable                | Purpose                   |
-| ----------------------- | ------------------------- |
-| `PORT`                  | Server port               |
-| `MONGODB_URI`           | MongoDB connection string |
-| `JWT_SECRET`            | JWT signing secret        |
-| `IMAGEKIT_PUBLIC_KEY`   | ImageKit public key       |
-| `IMAGEKIT_PRIVATE_KEY`  | ImageKit private key      |
-| `IMAGEKIT_URL_ENDPOINT` | ImageKit URL endpoint     |
-
----
-
-## 🛡️ Security
-
-The backend includes several security-related practices:
-
-* Password hashing with `bcryptjs`
-* JWT authentication
-* HTTP cookie-based authentication
-* Protected routes using authentication middleware
-* Environment variables for sensitive credentials
-* `.gitignore` to prevent accidental secret commits
-
-**Important:** Never commit the following to GitHub:
-
-```text
-.env
-MongoDB credentials
-JWT secrets
-ImageKit private keys
-API secrets
+{
+  "email": "artist@example.com",
+  "password": "choose-a-strong-password"
+}
 ```
 
----
+You can also log in with `username` instead of `email`. Both register and login return a safe user summary without the password.
 
-## 📦 Dependencies
+### Upload a track (artist only)
 
-Install the required packages with:
+Send `multipart/form-data` containing:
+- `title`: the track title (maximum 200 characters).
+- `music`: the audio file (maximum 25 MB).
+
+Example with a stored JWT cookie:
 
 ```bash
-npm install express mongoose bcryptjs cookie-parser dotenv jsonwebtoken multer
+curl -X POST http://localhost:3000/api/music/upload \
+  -b "token=YOUR_JWT_TOKEN" \
+  -F "title=My First Track" \
+  -F "music=@./sample.mp3;type=audio/mpeg"
 ```
 
-For ImageKit integration:
+The current controller supports these audio MIME types:
+
+| MIME type | Extension used in ImageKit upload |
+| --- | --- |
+| `audio/mpeg`, `audio/mp3` | MP3 |
+| `audio/wav`, `audio/x-wav` | WAV |
+| `audio/ogg` | OGG |
+| `audio/flac` | FLAC |
+| `audio/mp4`, `audio/x-m4a` | M4A |
+| `audio/aac` | AAC |
+| `audio/webm` | WebM |
+
+MIME validation alone does not prove the file contains authentic audio. Consider file-signature validation and malware scanning before production use.
+
+Example success response:
+
+```json
+{
+  "message": "Music created successfully",
+  "music": {
+    "id": "YOUR_MUSIC_OBJECT_ID",
+    "uri": "https://your-imagekit-host/path/to/audio",
+    "title": "My First Track",
+    "artist": "YOUR_ARTIST_OBJECT_ID"
+  }
+}
+```
+
+### Create an album (artist only)
+
+```http
+POST /api/music/album
+Content-Type: application/json
+Cookie: token=YOUR_JWT_TOKEN
+
+{
+  "title": "My Debut Album",
+  "musics": [
+    "TRACK_OBJECT_ID_1",
+    "TRACK_OBJECT_ID_2"
+  ]
+}
+```
+
+All listed tracks must already exist and belong to the authenticated artist. Duplicate IDs, invalid IDs, empty arrays, and other artists' tracks are rejected.
+
+### Browse and search music
 
 ```bash
-npm install imagekit
+# All tracks, authenticated
+curl -b "token=YOUR_JWT_TOKEN" http://localhost:3000/api/music
+
+# Search titles and return five records from page two
+curl -b "token=YOUR_JWT_TOKEN" \
+  "http://localhost:3000/api/music?q=love&page=2&limit=5"
+
+# Filter by artist ID
+curl -b "token=YOUR_JWT_TOKEN" \
+  "http://localhost:3000/api/music?artist=ARTIST_OBJECT_ID"
+
+# Albums
+curl -b "token=YOUR_JWT_TOKEN" http://localhost:3000/api/music/albums
 ```
 
----
+Supported query parameters:
 
-## 🧪 API Testing
+| Parameter | Meaning | Constraints |
+| --- | --- | --- |
+| `q` | Case-insensitive track-title search | Up to 100 characters |
+| `artist` | Filter by artist's MongoDB ObjectId | Valid 24-character ObjectId |
+| `page` | 1-based page | Positive integer |
+| `limit` | Records per page | Positive integer, maximum 100 |
 
-You can test the backend APIs using tools such as:
+For compatibility, **omitting both `page` and `limit` returns the full matching catalog**. Including either parameter activates pagination, using defaults of page 1 and limit 20.
 
-* Postman
-* Thunder Client
-* Insomnia
-
-Recommended testing flow:
+## 🔐 Authentication and roles
 
 ```text
-1. Register User
-       ↓
-2. Login
-       ↓
-3. Receive Authentication Cookie
-       ↓
-4. Access Protected Routes
-       ↓
-5. Upload Music / Images
-       ↓
-6. Store Data in MongoDB
+Register / Login
+       |
+Password hash / verification
+       |
+JWT signed for 7 days
+       |
+HttpOnly "token" cookie
+       |
+Authenticated request
+       |
+Verify JWT (HS256)
+       |
+Check role: user or artist
+       |
+Artist required for publishing
 ```
 
----
+The cookie uses `HttpOnly`, `SameSite=Lax`, and `Secure` in production. Logout clears the browser cookie but **does not revoke an already-issued JWT server-side**.
 
-## 📌 Main Components
+## 🧪 API testing
 
-| File                  | Responsibility                    |
-| --------------------- | --------------------------------- |
-| `app.js`              | Express application configuration |
-| `server.js`           | Starts the backend server         |
-| `db.js`               | MongoDB connection                |
-| `auth.controller.js`  | Authentication logic              |
-| `music.controller.js` | Music/album logic                 |
-| `auth.middleware.js`  | JWT authentication                |
-| `user.model.js`       | User schema                       |
-| `music.model.js`      | Music schema                      |
-| `album.model.js`      | Album schema                      |
-| `auth.routes.js`      | Authentication routes             |
-| `music.routes.js`     | Music routes                      |
-| `storage.services.js` | ImageKit/file storage             |
-| `.env`                | Environment configuration         |
-| `.gitignore`          | Ignored files                     |
-| `package.json`        | Project dependencies/scripts      |
+Inside the `backend/` folder:
 
----
+```bash
+npm test
+```
 
-## 🚧 Future Improvements
+The repository includes `api.test.js`, which uses Node's native `node:test` runner. It exercises:
 
-* 🎧 Music streaming functionality
-* ❤️ Like/Favorite songs
-* 📋 Playlist creation
-* 🔎 Music search
-* 🎤 Artist profiles
-* ▶️ Recently played songs
-* 📊 User listening history
-* 🔄 Refresh token implementation
-* 🛡️ Rate limiting and advanced API security
-* 📚 API documentation with Swagger
+- Authentication and artist authorization.
+- Password hashing and cookie creation.
+- Upload validation, unsupported media types, and simulated ImageKit failures.
+- Album ownership and unique-track checks.
+- Invalid/missing track and album IDs.
+- Literal title searching and pagination behavior.
 
----
+These tests mock selected database/storage operations; they are not a complete live-MongoDB and ImageKit integration suite.
+
+## 🔒 Security and current limitations
+
+- Store credentials only in environment variables; never publish the ImageKit private key.
+- Use HTTPS and strict browser origin/cookie policies for a production frontend.
+- Artist role selection is currently self-service at registration.
+- Browsing tracks/albums requires login; there is no public catalog endpoint.
+- There are no endpoints for updating/deleting music or albums.
+- No audio transcoding, file-signature verification, licensing checks, playback metrics, or royalty tracking is implemented.
+- Uploaded audio is stored in ImageKit, while MongoDB retains its metadata and URL.
+- A successful cloud upload followed by a database failure could leave an orphaned storage object; compensating cleanup would improve robustness.
+- The backend contains no built-in music player or website interface.
+
+## 🛣️ Future improvements
+
+- React frontend and audio playback controls.
+- User playlists, favorites, and listening history.
+- Advanced music discovery and recommendations.
+- Artist verification and content moderation.
+- Search indexes and paginated album listings.
+- Audio processing, upload cleanup, and streaming optimizations.
+- OpenAPI/Swagger docs and integration tests.
+- Rate limiting, token rotation, and deployment automation.
 
 ## 👨‍💻 Author
 
-**Bhupendra Singh**
+**Bhupendra Singh** — B.Tech, Computer Science & Engineering  
+GitHub: [@bhupendrar1](https://github.com/bhupendrar1)
 
 ---
 
-## ⭐ Project
-
-If you find this project useful, consider giving the repository a ⭐ on GitHub.
-
+⭐ If TuneSphere is useful, consider starring the [repository](https://github.com/bhupendrar1/TuneSphere).
