@@ -1,6 +1,13 @@
 const express = require("express");
 const multer = require("multer");
 const app = express();
+const mongoose = require("mongoose");
+
+app.get("/", (req, res) => res.json({ service: "TuneSphere API", health: "/health" }));
+app.get("/health", (req, res) => {
+  const ready = mongoose.connection.readyState === 1;
+  res.status(ready ? 200 : 503).json({ status: ready ? "ok" : "unavailable" });
+});
 
 app.use(express.json());
 app.use(require("cookie-parser")());

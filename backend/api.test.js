@@ -29,6 +29,14 @@ function request(path, role, data) {
   return fetch(base + path, { headers, method: body ? "POST" : "GET", body });
 }
 
+test("health reports database availability", async t => {
+  const connection = require("mongoose").connection;
+  const health = () => fetch(new URL("/health", base));
+  assert.equal((await health()).status, 503);
+  t.mock.getter(connection, "readyState", () => 1);
+  assert.equal((await health()).status, 200);
+});
+
 test("authentication and publishing permissions", async () => {
   assert.equal((await request("music")).status, 401);
   assert.equal((await request("music/upload", "user", {})).status, 403);
